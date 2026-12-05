@@ -215,13 +215,19 @@ class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private
     }
 
     fun ponerSerie(s: Serie) {
+        // ¿Es la última serie que vio en esa plataforma? Netflix la pone delante con «Seguir viendo».
+        val ultimaAhi = cuaderno.series.filter { it.plataforma == s.plataforma }.maxByOrNull { it.ultimaVez }
+        val autoOk = s.plataforma == "Netflix" && s.tipo == "tv" && ultimaAhi?.id == s.id
         val actualizada = s.copy(ultimaVez = System.currentTimeMillis())
         cuaderno.guardar(actualizada)
         if (s.tipo == "tv") cuaderno.marcarPendiente(actualizada)
-        val texto = if (s.tipo == "tv")
-            "Abriendo ${s.nombre} en ${s.plataforma}. Te toca la temporada ${s.temporada}, capítulo ${s.capitulo}. Busca Seguir viendo."
-        else "Abriendo ${s.nombre} en ${s.plataforma}."
-        abrirPlataforma(s.plataforma, texto)
+        val texto = when {
+            s.tipo != "tv" -> "Abriendo ${s.nombre} en ${s.plataforma}."
+            autoOk -> "Poniendo ${s.nombre} en Netflix. Te toca la temporada ${s.temporada}, capítulo ${s.capitulo}. Empieza en unos segundos."
+            else -> "Abriendo ${s.plataforma}. Te toca ${s.nombre}, temporada ${s.temporada}, capítulo ${s.capitulo}. En la tele, baja con las flechas hasta «Seguir viendo» y pulsa OK."
+        }
+        val ok = abrirPlataforma(s.plataforma, texto)
+        if (ok && autoOk) scope.launch { delay(9000); tv.tecla("KEY_ENTER") }
     }
 
     private fun buscarTitulo(q: String) {

@@ -267,7 +267,7 @@ fun TarjetaSerie(s: Serie, onSeguir: () -> Unit, onTocar: () -> Unit) {
             Text("${s.plataforma} · Temporada ${s.temporada}", fontSize = 15.sp, color = Gris)
             Text("Toca el capítulo ${s.capitulo}", fontSize = 16.sp, color = Texto, fontWeight = FontWeight.Bold)
         }
-        Boton("Seguir", fondo = Marino, color = Color.White, borde = false, alto = 52.dp, tam = 17.sp) { onSeguir() }
+        Boton("Poner", fondo = Marino, color = Color.White, borde = false, alto = 52.dp, tam = 17.sp) { onSeguir() }
     }
 }
 
