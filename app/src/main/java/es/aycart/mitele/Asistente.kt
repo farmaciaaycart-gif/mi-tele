@@ -21,6 +21,8 @@ val plataformas = listOf(
     Plataforma("Apple TV", listOf("apple tv")),
     Plataforma("DAZN", listOf("dazn")),
     Plataforma("Movistar+", listOf("movistar")),
+    Plataforma("HBO Max", listOf("hbo max", "max")),
+    Plataforma("SkyShowtime", listOf("skyshowtime")),
     Plataforma("YouTube", listOf("youtube")),
 )
 
@@ -34,9 +36,14 @@ fun plataformaDeProveedor(proveedor: String): String? {
         "movistar" in n -> "Movistar+"
         "dazn" in n -> "DAZN"
         "youtube" in n -> "YouTube"
+        "skyshowtime" in n -> "SkyShowtime"
+        n == "max" || "hbo" in n -> "HBO Max"
         else -> null
     }
 }
+
+/** Plataformas que tienen dentro del deco de Movistar+ (entrada HDMI 1). */
+val enElDeco = setOf("HBO Max", "SkyShowtime", "Disney+", "Apple TV", "DAZN")
 
 /** Entiende lo que se le dice y lo convierte en órdenes para la tele y el cuaderno. */
 class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private val tmdb: Tmdb) {
@@ -180,7 +187,9 @@ class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private
             sinPon.contains("disney") -> "Disney+"
             sinPon.contains("apple") -> "Apple TV"
             sinPon.contains("dazn") || sinPon.contains("dazon") || sinPon.contains("das on") -> "DAZN"
-            sinPon.contains("movistar") -> "Movistar+"
+            sinPon.contains("movistar") || sinPon.contains("canal plus") || sinPon.contains("deco") -> "Movistar+"
+            sinPon.contains("hbo") || sinPon == "max" -> "HBO Max"
+            sinPon.contains("sky") -> "SkyShowtime"
             sinPon.contains("youtube") -> "YouTube"
             else -> null
         }
@@ -208,7 +217,18 @@ class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private
     }
 
     fun abrirPlataforma(etiqueta: String, texto: String? = null): Boolean {
+        if (etiqueta == "Movistar+") {
+            val ok = tv.tecla("KEY_HDMI1")
+            decir(if (ok) "Poniendo el deco de Movistar+." else "La tele no está conectada.")
+            return ok
+        }
         val p = plataformas.firstOrNull { it.etiqueta == etiqueta } ?: return false
+        val enLaTele = tv.apps.any { a -> p.claves.any { a.nombre.contains(it, ignoreCase = true) } }
+        if (!enLaTele && tv.apps.isNotEmpty() && etiqueta in enElDeco) {
+            val ok = tv.tecla("KEY_HDMI1")
+            decir(if (ok) "$etiqueta la tienes en el deco. Te pongo Movistar+: entra en sus aplicaciones y elige $etiqueta." else "La tele no está conectada.")
+            return ok
+        }
         val ok = tv.abrir(p.etiqueta, p.claves)
         if (ok) texto?.let { decir(it) } else decir(tv.mensaje.ifBlank { "La tele no está conectada." })
         return ok
@@ -217,7 +237,7 @@ class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private
     fun ponerSerie(s: Serie) {
         // ¿Es la última serie que vio en esa plataforma? Netflix la pone delante con «Seguir viendo».
         val ultimaAhi = cuaderno.series.filter { it.plataforma == s.plataforma }.maxByOrNull { it.ultimaVez }
-        val autoOk = s.plataforma == "Netflix" && s.tipo == "tv" && ultimaAhi?.id == s.id
+        val autoOk = false // Netflix no siempre pone delante su serie: mejor que él elija en «Seguir viendo»
         val actualizada = s.copy(ultimaVez = System.currentTimeMillis())
         cuaderno.guardar(actualizada)
         if (s.tipo == "tv") cuaderno.marcarPendiente(actualizada)
