@@ -15,7 +15,8 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = numeroVersion
-        versionName = "0.1.$numeroVersion"
+        versionName = "0.2.$numeroVersion"
+        buildConfigField("String", "TMDB_KEY", "\"${System.getenv("TMDB_KEY") ?: ""}\"")
     }
 
     // Firma fija: así cada versión nueva se instala encima de la anterior sin perder datos.
@@ -47,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -59,5 +61,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

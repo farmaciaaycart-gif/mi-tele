@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -170,6 +171,16 @@ class SamsungTv(private val ctx: Context) {
                 .put("Option", "false")
                 .put("TypeOfRemote", "SendRemoteKey"))
     )
+
+    /** Marca un número de canal tecla a tecla (para el deco, si la tele se lo pasa). */
+    fun canal(numero: Int) {
+        scope.launch {
+            numero.toString().forEach { c ->
+                tecla("KEY_$c")
+                delay(350)
+            }
+        }
+    }
 
     private fun pedirApps(): Boolean = enviar(
         JSONObject()

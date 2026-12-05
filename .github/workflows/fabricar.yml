@@ -25,6 +25,8 @@ jobs:
 
       - name: Compilar
         run: gradle :app:assembleRelease --no-daemon --stacktrace
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
 
       - name: Preparar el archivo
         run: cp app/build/outputs/apk/release/app-release.apk MiTele.apk
