@@ -405,6 +405,8 @@ fun PanelConexion(tv: SamsungTv) {
             Estado.ESPERANDO_PERMISO -> {
                 Text("En la tele ha salido un aviso.", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Texto)
                 Text("Pulsa «Permitir» con el mando de la tele. Solo hace falta la primera vez.", fontSize = 17.sp, color = Gris)
+                Text("Si en la tele no sale ningún aviso, pulsa aquí:", fontSize = 15.sp, color = Gris)
+                Boton("Volver a conectar", Modifier.fillMaxWidth(), fondo = Marino, color = Color.White, borde = false) { tv.pedirPermisoDeNuevo() }
             }
             Estado.CONECTANDO -> {
                 Text("Conectando con la tele…", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Texto)
@@ -417,7 +419,7 @@ fun PanelConexion(tv: SamsungTv) {
                     Modifier.fillMaxWidth(), fondo = Marino, color = Color.White, borde = false
                 ) { tv.buscar() }
                 if (tv.ip.isNotBlank()) {
-                    Boton("Volver a conectar", Modifier.fillMaxWidth()) { tv.conectar() }
+                    Boton("Volver a conectar", Modifier.fillMaxWidth()) { tv.pedirPermisoDeNuevo() }
                 }
                 Text("O escribe la dirección de la tele (la ves en la tele: Configuración › General › Red › Estado de red › Ajustes IP):", fontSize = 14.sp, color = Gris)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

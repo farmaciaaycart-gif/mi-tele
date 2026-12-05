@@ -106,6 +106,11 @@ class SamsungTv(private val ctx: Context) {
         ws = cliente.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (ws === webSocket && estado == Estado.CONECTANDO) estado = Estado.ESPERANDO_PERMISO
+                // Si la tele no contesta en 30 s, se pide el permiso desde cero
+                scope.launch {
+                    delay(30000)
+                    if (ws === webSocket && estado == Estado.ESPERANDO_PERMISO) pedirPermisoDeNuevo()
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -128,6 +133,13 @@ class SamsungTv(private val ctx: Context) {
                 mensaje = "Se ha perdido la conexión con la tele."
             }
         })
+    }
+
+    /** Olvida el permiso guardado y vuelve a conectar: la tele mostrará otra vez «¿Permitir?». */
+    fun pedirPermisoDeNuevo() {
+        prefs.edit().remove("token_$ip").apply()
+        reintentos = 0
+        conectar()
     }
 
     /** Si la conexión se corta, vuelve a intentarlo sola un par de veces. */
