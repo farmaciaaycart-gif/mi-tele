@@ -53,6 +53,9 @@ class SamsungTv(private val ctx: Context) {
         private set
 
     private var ws: WebSocket? = null
+    private val enEspera = mutableListOf<JSONObject>()
+    private var abrirPendiente: Pair<String, List<String>>? = null
+    private var reintentos = 0
 
     // La tele usa un certificado propio; solo hablamos con ella dentro de casa.
     private val cliente: OkHttpClient by lazy {
@@ -112,6 +115,7 @@ class SamsungTv(private val ctx: Context) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (ws !== webSocket) return
                 ws = null
+                if (reintentar()) return
                 estado = Estado.ERROR
                 mensaje = "No encuentro la tele. Comprueba que está encendida y en la misma wifi que el móvil."
             }
@@ -119,10 +123,23 @@ class SamsungTv(private val ctx: Context) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (ws !== webSocket) return
                 ws = null
+                if (reintentar()) return
                 estado = Estado.ERROR
                 mensaje = "Se ha perdido la conexión con la tele."
             }
         })
+    }
+
+    /** Si la conexión se corta, vuelve a intentarlo sola un par de veces. */
+    private fun reintentar(): Boolean {
+        if (reintentos >= 2) return false
+        reintentos++
+        estado = Estado.CONECTANDO
+        scope.launch {
+            delay(1200)
+            conectar()
+        }
+        return true
     }
 
     private fun recibir(texto: String) {
@@ -133,7 +150,11 @@ class SamsungTv(private val ctx: Context) {
                 if (token.isNotBlank()) prefs.edit().putString("token_$ip", token).apply()
                 estado = Estado.CONECTADA
                 mensaje = ""
+                reintentos = 0
                 pedirApps()
+                // Manda lo que se pulsó mientras estaba reconectando
+                val pendientes = synchronized(enEspera) { enEspera.toList().also { enEspera.clear() } }
+                pendientes.forEach { ws?.send(it.toString()) }
             }
             "ms.channel.unauthorized" -> {
                 estado = Estado.ERROR
@@ -148,6 +169,10 @@ class SamsungTv(private val ctx: Context) {
                 apps = (0 until lista.length()).map { lista.getJSONObject(it) }.map {
                     AppTele(it.optString("appId"), it.optString("name"), it.optInt("app_type", 2))
                 }
+                abrirPendiente?.let { (etiqueta, claves) ->
+                    abrirPendiente = null
+                    abrir(etiqueta, claves)
+                }
             }
         }
     }
@@ -155,8 +180,17 @@ class SamsungTv(private val ctx: Context) {
     private fun enviar(orden: JSONObject): Boolean {
         val socket = ws
         if (socket == null || estado != Estado.CONECTADA) {
-            if (estado != Estado.CONECTANDO && estado != Estado.ESPERANDO_PERMISO) conectar()
-            return false
+            if (ip.isBlank()) return false
+            // Se guarda y se manda en cuanto vuelva la conexión
+            synchronized(enEspera) {
+                enEspera.add(orden)
+                while (enEspera.size > 5) enEspera.removeAt(0)
+            }
+            if (estado != Estado.CONECTANDO && estado != Estado.ESPERANDO_PERMISO) {
+                reintentos = 0
+                conectar()
+            }
+            return true
         }
         return socket.send(orden.toString())
     }
@@ -192,9 +226,13 @@ class SamsungTv(private val ctx: Context) {
     fun abrir(etiqueta: String, claves: List<String>): Boolean {
         val app = apps.firstOrNull { a -> claves.any { a.nombre.contains(it, ignoreCase = true) } }
         if (app == null) {
-            mensaje = if (apps.isEmpty()) "Todavía estoy leyendo las apps de la tele. Prueba otra vez en un momento."
-            else "No encuentro $etiqueta instalada en la tele."
-            if (apps.isEmpty()) pedirApps()
+            if (apps.isEmpty()) {
+                // Aún no sabemos qué apps tiene la tele: se abrirá en cuanto lo sepamos
+                abrirPendiente = etiqueta to claves
+                pedirApps()
+                return true
+            }
+            mensaje = "No encuentro $etiqueta instalada en la tele."
             return false
         }
         mensaje = ""

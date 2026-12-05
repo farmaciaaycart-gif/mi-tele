@@ -218,14 +218,14 @@ class Asistente(ctx: Context, val tv: SamsungTv, val cuaderno: Cuaderno, private
 
     fun abrirPlataforma(etiqueta: String, texto: String? = null): Boolean {
         if (etiqueta == "Movistar+") {
-            val ok = tv.tecla("KEY_HDMI1")
+            val ok = tv.tecla("KEY_HDMI")
             decir(if (ok) "Poniendo el deco de Movistar+." else "La tele no está conectada.")
             return ok
         }
         val p = plataformas.firstOrNull { it.etiqueta == etiqueta } ?: return false
         val enLaTele = tv.apps.any { a -> p.claves.any { a.nombre.contains(it, ignoreCase = true) } }
         if (!enLaTele && tv.apps.isNotEmpty() && etiqueta in enElDeco) {
-            val ok = tv.tecla("KEY_HDMI1")
+            val ok = tv.tecla("KEY_HDMI")
             decir(if (ok) "$etiqueta la tienes en el deco. Te pongo Movistar+: entra en sus aplicaciones y elige $etiqueta." else "La tele no está conectada.")
             return ok
         }
